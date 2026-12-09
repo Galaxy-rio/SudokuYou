@@ -464,4 +464,37 @@
     <string name="game_export_clipboard_label">Sudoku board</string>
     <string name="game_original_copied">Original puzzle copied.</string>
     <string name="game_current_copied">Current board copied.</string>
+    <string name="game_settings_show_timer">Show timer</string>
+    <string name="game_settings_show_timer_summary">Show elapsed time on the game screen</string>
+    <string name="game_settings_auto_deselect_digit">Automatic deselect digit after input</string>
+    <string name="game_settings_auto_deselect_digit_summary">Release the selected digit after placing a value. Keep it selected when entering candidates.</string>
+    <string name="game_history">Move history</string>
+    <string name="history_start">Starting board</string>
+    <string name="history_current">Current position</string>
+    <string name="history_step">Move %1$d</string>
+    <string name="history_group">%1$d candidate moves. Expand group</string>
+    <string name="history_add_digit">%1$s · Entered %2$s</string>
+    <string name="history_replace_digit">%1$s · Changed %2$s to %3$s</string>
+    <string name="history_remove_digit">%1$s · Erased %2$s</string>
+    <plurals name="history_add_candidate">
+        <item quantity="one">%1$s · Added candidate %2$s</item>
+        <item quantity="other">%1$s · Added candidates %2$s</item>
+    </plurals>
+    <plurals name="history_remove_candidate">
+        <item quantity="one">%1$s · Removed candidate %2$s</item>
+        <item quantity="other">%1$s · Removed candidates %2$s</item>
+    </plurals>
+    <string name="history_clear_marks">%1$s · Cleared pencil marks</string>
+    <string name="history_set_marks">%1$s · Set an empty candidate list</string>
+    <string name="history_bookmark">Bookmark move</string>
+    <string name="history_unbookmark">Remove bookmark</string>
+    <string name="history_branch_point">Branch point</string>
+    <string name="history_unmark_branch_point">Remove branch point</string>
+    <string name="history_mark_error">Mark as error</string>
+    <string name="history_unmark_error">Remove error mark</string>
+    <string name="history_bookmarked">Bookmarked</string>
+    <string name="history_marked_error">Marked as error</string>
+    <string name="history_error_branch">On a branch marked as an error</string>
+    <string name="history_restore">Restore selected position</string>
+    <string name="history_exit">Exit history</string>
 </resources>

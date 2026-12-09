@@ -8,4 +8,5 @@ data class SavedGame(
     val advancedNotes: AdvancedNotes = AdvancedNotes(),
     val timeSpentSeconds: Long = 0,
     val lastPlayedEpochMillis: Long = System.currentTimeMillis(),
+    val history: GameHistory = GameHistory(),
 )

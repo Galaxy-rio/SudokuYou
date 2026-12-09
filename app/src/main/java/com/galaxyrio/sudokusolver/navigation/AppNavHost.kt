@@ -292,6 +292,8 @@ fun AppNavHost(
                             onOpenToolbar = { navController.navigate(ToolbarSettingsDestination) },
                             onLongPressSwapsNoteModeChange =
                                 settingsViewModel::setLongPressSwapsNoteMode,
+                            onShowTimerChange = settingsViewModel::setShowTimer,
+                            onAutoDeselectDigitChange = settingsViewModel::setAutoDeselectDigit,
                             onBack = onBack,
                             modifier = Modifier.fillMaxSize(),
                         )

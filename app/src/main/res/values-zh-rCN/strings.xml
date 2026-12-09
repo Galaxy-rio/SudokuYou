@@ -459,4 +459,35 @@
     <string name="game_export_clipboard_label">数独盘面</string>
     <string name="game_original_copied">原题已复制到剪贴板。</string>
     <string name="game_current_copied">当前盘面已复制到剪贴板。</string>
+    <string name="game_settings_show_timer">显示计时</string>
+    <string name="game_settings_show_timer_summary">在游戏界面显示已用时间</string>
+    <string name="game_settings_auto_deselect_digit">填数后自动取消选择数字</string>
+    <string name="game_settings_auto_deselect_digit_summary">填入数字后取消选中的数字，输入候选数时保留选择。</string>
+    <string name="game_history">操作历史</string>
+    <string name="history_start">记录起点</string>
+    <string name="history_current">当前位置</string>
+    <string name="history_step">第 %1$d 步</string>
+    <string name="history_group">%1$d 步候选数操作，点按展开</string>
+    <string name="history_add_digit">%1$s · 填入数字 %2$s</string>
+    <string name="history_replace_digit">%1$s · 将数字 %2$s 改为 %3$s</string>
+    <string name="history_remove_digit">%1$s · 删除数字 %2$s</string>
+    <plurals name="history_add_candidate">
+        <item quantity="other">%1$s · 添加候选数 %2$s</item>
+    </plurals>
+    <plurals name="history_remove_candidate">
+        <item quantity="other">%1$s · 删除候选数 %2$s</item>
+    </plurals>
+    <string name="history_clear_marks">%1$s · 清除候选数标记</string>
+    <string name="history_set_marks">%1$s · 将候选数设为空</string>
+    <string name="history_bookmark">标记节点</string>
+    <string name="history_unbookmark">取消标记</string>
+    <string name="history_branch_point">分支节点</string>
+    <string name="history_unmark_branch_point">取消分支节点</string>
+    <string name="history_mark_error">标记为错误</string>
+    <string name="history_unmark_error">取消错误标记</string>
+    <string name="history_bookmarked">已标记</string>
+    <string name="history_marked_error">已标记为错误</string>
+    <string name="history_error_branch">位于错误分支</string>
+    <string name="history_restore">恢复到选中节点</string>
+    <string name="history_exit">退出历史</string>
 </resources>

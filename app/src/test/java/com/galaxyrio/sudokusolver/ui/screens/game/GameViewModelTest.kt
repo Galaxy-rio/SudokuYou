@@ -49,6 +49,72 @@ import org.junit.Test
 class GameViewModelTest {
 
     @Test
+    fun hybridInputReleasesPlacedDigitsAndKeepsCandidateSelection() = runViewModelTest {
+        val settings = MutableStateFlow(AppSettings())
+        val game = GameViewModel(FakeGameRepository(), Difficulty.EASY, null, settings = settings)
+        advanceUntilIdle()
+        game.onNumberSelected(7)
+        game.onCellSelected(0, 0)
+        assertEquals(7, game.uiState.value.sudoku.getCell(0, 0).value)
+        assertNull(game.uiState.value.selectedCell)
+        assertNull(game.uiState.value.selectedNumber)
+
+        game.onCellSelected(1, 1)
+        game.onNumberSelected(3)
+        assertEquals(3, game.uiState.value.sudoku.getCell(1, 1).value)
+        assertNull(game.uiState.value.selectedCell)
+        game.onNumberSelected(5)
+        game.withAlternateNoteMode { game.onCellSelected(2, 2) }
+        assertEquals(setOf(5), game.uiState.value.sudoku.getCell(2, 2).candidates)
+        assertEquals(5, game.uiState.value.selectedNumber)
+
+        settings.value = settings.value.copy(autoDeselectDigit = false, showTimer = false)
+        advanceUntilIdle()
+        game.onCellSelected(2, 3)
+        game.onCellSelected(3, 4)
+        assertEquals(5, game.uiState.value.sudoku.getCell(2, 3).value)
+        assertEquals(5, game.uiState.value.sudoku.getCell(3, 4).value)
+        assertEquals(5, game.uiState.value.selectedNumber)
+        assertFalse(game.uiState.value.showTimer)
+    }
+
+    @Test
+    fun restoredBranchKeepsItsUndoAndRedoRouteAfterReopening() = runViewModelTest {
+        val repository = FakeGameRepository()
+        var game = GameViewModel(repository, Difficulty.EASY, null)
+        advanceUntilIdle()
+        fun enter(col: Int, digit: Int) {
+            game.onCellSelected(0, col)
+            game.onNumberSelected(digit)
+        }
+        enter(0, 1)
+        enter(1, 2)
+        enter(2, 3)
+        val firstTip = game.uiState.value.sudoku
+        game.undo()
+        game.undo()
+        enter(3, 4)
+        val secondTip = game.uiState.value.sudoku
+        game.toggleHistoryBookmark(2)
+        game.restoreHistoryNode(2)
+        game.undo()
+        advanceUntilIdle()
+
+        game = GameViewModel(repository, null, game.uiState.value.gameId)
+        advanceUntilIdle()
+        assertEquals(setOf(2), game.uiState.value.history.position.bookmarks)
+        game.redo()
+        assertEquals(2, game.uiState.value.history.current)
+        game.redo()
+        assertEquals(firstTip, game.uiState.value.sudoku)
+        game.restoreHistoryNode(4)
+        game.undo()
+        game.redo()
+        assertEquals(secondTip, game.uiState.value.sudoku)
+        assertFalse(game.uiState.value.canRedo)
+    }
+
+    @Test
     fun toolbarConfigurationUpdatesWithoutResettingAnOpenGame() = runViewModelTest {
         val settings = MutableStateFlow(AppSettings())
         val viewModel = GameViewModel(
@@ -109,6 +175,7 @@ class GameViewModelTest {
     fun deselectAllClearsDigitAndCellWithoutEditingTheBoard() = runViewModelTest {
         val viewModel = GameViewModel(FakeGameRepository(), Difficulty.EASY, null)
         advanceUntilIdle()
+        viewModel.toggleNoteMode()
         viewModel.onNumberSelected(3)
         viewModel.onCellSelected(0, 0)
         val before = viewModel.uiState.value

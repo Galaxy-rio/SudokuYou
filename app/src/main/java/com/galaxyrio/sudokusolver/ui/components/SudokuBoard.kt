@@ -60,7 +60,7 @@ data class BoardConfig(
 @Composable
 fun SudokuBoard(
     sudoku: Sudoku,
-    onCellClick: (row: Int, col: Int) -> Unit,
+    onCellClick: ((row: Int, col: Int) -> Unit)?,
     modifier: Modifier = Modifier,
     selectedRow: Int? = null,
     selectedCol: Int? = null,
@@ -201,7 +201,7 @@ fun SudokuBoard(
                                             isSelectedCross = isSelectedCross,
                                             isSelectedBlock = isSelectedBlock,
                                             contentDescription = cellDescription,
-                                            onClick = { onCellClick(row, col) },
+                                            onClick = onCellClick?.let { click -> { click(row, col) } },
                                             onLongClick = onCellLongClick?.takeUnless { readOnly }
                                                 ?.let { action -> { action(row, col) } },
                                             config = config,
@@ -260,7 +260,7 @@ private fun SudokuCell(
     isSelectedCross: Boolean,
     isSelectedBlock: Boolean,
     contentDescription: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
     config: BoardConfig,
     modifier: Modifier = Modifier,
@@ -284,10 +284,10 @@ private fun SudokuCell(
             .semantics {
                 this.contentDescription = contentDescription
                 this.selected = isSelected
-                role = Role.Button
+                if (onClick != null) role = Role.Button
             }
             .onLongPressAction(onLongClick)
-            .clickable(onClick = onClick),
+            .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
         if (annotationColor != null) {

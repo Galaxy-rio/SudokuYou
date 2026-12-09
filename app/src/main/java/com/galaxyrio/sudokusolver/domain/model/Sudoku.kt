@@ -1,5 +1,8 @@
 package com.galaxyrio.sudokusolver.domain.model
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class Cell(
     val value: Int = 0,
     val candidates: Set<Int> = emptySet(),

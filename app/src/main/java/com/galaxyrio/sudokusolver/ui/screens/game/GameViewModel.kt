@@ -21,6 +21,10 @@ import com.galaxyrio.sudokusolver.domain.model.AdvancedNoteLine
 import com.galaxyrio.sudokusolver.domain.model.AdvancedNoteLineStyle
 import com.galaxyrio.sudokusolver.domain.model.AdvancedNotes
 import com.galaxyrio.sudokusolver.domain.model.Difficulty
+import com.galaxyrio.sudokusolver.domain.model.BoardEdit
+import com.galaxyrio.sudokusolver.domain.model.EditKind
+import com.galaxyrio.sudokusolver.domain.model.GameHistory
+import com.galaxyrio.sudokusolver.domain.model.HistoryMark
 import com.galaxyrio.sudokusolver.domain.model.SavedGame
 import com.galaxyrio.sudokusolver.domain.model.Sudoku
 import com.galaxyrio.sudokusolver.domain.model.SudokuSolution
@@ -28,11 +32,12 @@ import com.galaxyrio.sudokusolver.domain.solver.CellRef
 import com.galaxyrio.sudokusolver.domain.solver.HumanSolver
 import com.galaxyrio.sudokusolver.domain.solver.SolveTrace
 import com.galaxyrio.sudokusolver.domain.solver.SolverState
-import java.util.ArrayDeque
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -64,8 +69,8 @@ data class GameUiState(
     val selectedCell: CellPosition? = null,
     val selectedNumber: Int? = null,
     val isNoteMode: Boolean = false,
-    val canUndo: Boolean = false,
-    val canRedo: Boolean = false,
+    val history: GameHistory = GameHistory(),
+    val showTimer: Boolean = true,
     val isComplete: Boolean = false,
     val isAdvancedMode: Boolean = false,
     val isAdvancedNoteMode: Boolean = false,
@@ -91,6 +96,9 @@ data class GameUiState(
     val immediateHintRequestId: Long = 0,
     val hasPersistenceError: Boolean = false,
 ) {
+    val canUndo get() = history.current != 0
+    val canRedo get() = history.redo != null
+
     val highlightedNumber: Int?
         get() = selectedNumber ?: selectedCell
             ?.let { sudoku.getCell(it.row, it.col).value }
@@ -141,10 +149,7 @@ class GameViewModel(
     )
     val uiState: StateFlow<GameUiState> = mutableUiState.asStateFlow()
 
-    private val history = ArrayDeque<Sudoku>()
-    private val redoHistory = ArrayDeque<Sudoku>()
     private var timerJob: Job? = null
-    private var persistenceJob: Job? = null
     private var hintJob: Job? = null
     private var logicalSolverState: SolverState? = null
     private var logicalStateBoard: Sudoku? = null
@@ -262,8 +267,9 @@ class GameViewModel(
                 number = number,
                 noteMode = inputNoteMode,
             )
+        } else {
+            mutableUiState.update { it.copy(selectedNumber = null) }
         }
-        mutableUiState.update { it.copy(selectedNumber = null) }
     }
 
     fun toggleAdvancedNoteMode() {
@@ -426,52 +432,44 @@ class GameViewModel(
     }
 
     fun undo() {
-        if (history.isEmpty() || mutableUiState.value.isComplete) return
+        mutableUiState.value.history.parent?.let(::restoreHistoryNode)
+    }
 
-        val currentBoard = mutableUiState.value.sudoku
-        hintJob?.cancel()
-        hintJob = null
+    fun redo() {
+        mutableUiState.value.history.redo?.let(::restoreHistoryNode)
+    }
+
+    fun restoreHistoryNode(id: Int) {
+        val state = mutableUiState.value
+        if (id !in 0..state.history.nodes.size || id == state.history.current) return
+        val board = state.history.boardAt(state.sudoku, id)
+        clearHintTrace()
         logicalSolverState = null
         logicalStateBoard = null
-        val previousBoard = history.removeLast()
-        redoHistory.addLast(currentBoard)
+        val complete = SudokuValidator.isSolved(board)
         mutableUiState.update {
             it.copy(
-                sudoku = previousBoard,
-                canUndo = history.isNotEmpty(),
-                canRedo = redoHistory.isNotEmpty(),
-                isHintLoading = false,
-                hintTrace = null,
-                hintIssue = null,
-                selectedHintStepIndex = 0,
-                isHintDetailsRevealed = false,
+                sudoku = board,
+                history = state.history.moveTo(id),
+                isComplete = complete,
+                selectedCell = null,
+                selectedNumber = null,
+                pendingLineStart = null,
             )
+        }
+        if (complete) {
+            timerJob?.cancel()
+            timerJob = null
+        } else {
+            startTimerIfNeeded()
         }
         persistCurrentGame()
     }
 
-    fun redo() {
-        val state = mutableUiState.value
-        if (redoHistory.isEmpty() || state.isComplete) return
+    fun toggleHistoryBookmark(id: Int) = toggleHistoryMark(id, HistoryMark.BOOKMARK)
 
-        hintJob?.cancel()
-        hintJob = null
-        logicalSolverState = null
-        logicalStateBoard = null
-        history.addLast(state.sudoku)
-        val nextBoard = redoHistory.removeLast()
-        mutableUiState.update {
-            it.copy(
-                sudoku = nextBoard,
-                canUndo = history.isNotEmpty(),
-                canRedo = redoHistory.isNotEmpty(),
-                isHintLoading = false,
-                hintTrace = null,
-                hintIssue = null,
-                selectedHintStepIndex = 0,
-                isHintDetailsRevealed = false,
-            )
-        }
+    fun toggleHistoryMark(id: Int, mark: HistoryMark) {
+        mutableUiState.update { it.copy(history = it.history.toggleMark(id, mark)) }
         persistCurrentGame()
     }
 
@@ -514,8 +512,6 @@ class GameViewModel(
         timerJob = null
         hintJob?.cancel()
         hintJob = null
-        history.clear()
-        redoHistory.clear()
         logicalSolverState = null
         logicalStateBoard = null
         mutableUiState.update {
@@ -525,8 +521,7 @@ class GameViewModel(
                 selectedCell = null,
                 selectedNumber = null,
                 isNoteMode = false,
-                canUndo = false,
-                canRedo = false,
+                history = state.history.restart(),
                 isComplete = false,
                 isAdvancedNoteMode = false,
                 advancedNotes = AdvancedNotes(),
@@ -675,7 +670,9 @@ class GameViewModel(
                 it.copy(selectedCell = CellPosition(focusCell.row, focusCell.col))
             }
         }
-        updateSudoku(updatedBoard, nextSolverState)
+        val edits = step.placements.map { BoardEdit(it.cell.index, EditKind.ADD_DIGIT, it.digit) } +
+            step.eliminations.map { BoardEdit(it.candidate.cell.index, EditKind.REMOVE_CANDIDATE, it.candidate.digit) }
+        updateSudoku(updatedBoard, nextSolverState, edits)
         return true
     }
 
@@ -887,8 +884,6 @@ class GameViewModel(
         logicalSolverState = null
         logicalStateBoard = null
         originalSolution = null
-        history.clear()
-        redoHistory.clear()
         mutableUiState.value = GameUiState(
             isLoading = true,
             difficulty = newGameDifficulty ?: Difficulty.MEDIUM,
@@ -915,6 +910,7 @@ class GameViewModel(
                     gameId = game.id,
                     difficulty = game.difficulty,
                     sudoku = game.sudoku,
+                    history = game.history,
                     advancedNotes = game.advancedNotes,
                     timeSpentSeconds = game.timeSpentSeconds,
                     isComplete = isComplete,
@@ -944,6 +940,14 @@ class GameViewModel(
             noteMode && !cell.isSolved() -> board.toggleCandidate(row, col, number)
             !noteMode && cell.value != number -> board.setCell(row, col, number)
             else -> return
+        }
+        if (!noteMode) {
+            mutableUiState.update {
+                it.copy(
+                    selectedCell = null,
+                    selectedNumber = if (latestSettings.autoDeselectDigit) null else it.selectedNumber,
+                )
+            }
         }
         updateSudoku(newBoard)
 
@@ -975,6 +979,7 @@ class GameViewModel(
     private fun updateSudoku(
         newSudoku: Sudoku,
         nextSolverState: SolverState? = null,
+        edits: List<BoardEdit>? = null,
     ) {
         val previousState = mutableUiState.value
         if (newSudoku == previousState.sudoku) {
@@ -986,15 +991,13 @@ class GameViewModel(
 
         hintJob?.cancel()
         hintJob = null
-        history.addLast(previousState.sudoku)
-        redoHistory.clear()
+        val history = previousState.history.record(previousState.sudoku, newSudoku, edits)
         val isComplete = SudokuValidator.isSolved(newSudoku)
 
         mutableUiState.update {
             it.copy(
                 sudoku = newSudoku,
-                canUndo = history.isNotEmpty() && !isComplete,
-                canRedo = false,
+                history = history,
                 isComplete = isComplete,
                 isHintLoading = false,
                 hintTrace = null,
@@ -1038,21 +1041,16 @@ class GameViewModel(
             difficulty = state.difficulty,
             sudoku = state.sudoku,
             solution = originalSolution,
+            history = state.history,
             advancedNotes = state.advancedNotes,
             timeSpentSeconds = state.timeSpentSeconds,
             lastPlayedEpochMillis = currentTimeMillis(),
         )
-        enqueuePersistence {
-            gameRepository.saveGame(game)
-        }
-    }
-
-    private fun enqueuePersistence(block: suspend () -> Unit) {
-        val previousJob = persistenceJob
-        persistenceJob = viewModelScope.launch {
+        // Enter the repository's ordered write queue before a later input or navigation
+        // can open this save again. An accepted move also finishes if the screen closes.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                previousJob?.join()
-                block()
+                withContext(NonCancellable) { gameRepository.saveGame(game) }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -1087,6 +1085,7 @@ private data class HintComputation(
 )
 
 private fun GameUiState.withGameSettings(settings: AppSettings): GameUiState = copy(
+    showTimer = settings.showTimer,
     showHintDetails = settings.showHintDetails,
     showErrorDetails = settings.showErrorDetails,
     showErrorsImmediately = settings.showErrorsImmediately,

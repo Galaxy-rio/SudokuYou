@@ -2,6 +2,7 @@ package com.galaxyrio.sudokusolver.ui.screens.game
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -56,6 +57,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -94,6 +96,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -111,7 +114,9 @@ import com.galaxyrio.sudokusolver.ui.components.actionDescriptionResource
 import com.galaxyrio.sudokusolver.domain.game.HintIssue
 import com.galaxyrio.sudokusolver.domain.model.AdvancedNoteColor
 import com.galaxyrio.sudokusolver.domain.model.AdvancedNoteLineStyle
+import com.galaxyrio.sudokusolver.domain.model.AdvancedNotes
 import com.galaxyrio.sudokusolver.domain.model.Cell
+import com.galaxyrio.sudokusolver.domain.model.HistoryMark
 import com.galaxyrio.sudokusolver.domain.model.Sudoku
 import com.galaxyrio.sudokusolver.domain.solver.CellRef
 import com.galaxyrio.sudokusolver.domain.solver.CandidateRef
@@ -297,6 +302,8 @@ fun GameRoute(
             onDeselectAll = viewModel::clearAllSelections,
             onUndo = viewModel::undo,
             onRedo = viewModel::redo,
+            onRestoreHistory = viewModel::restoreHistoryNode,
+            onToggleHistoryMark = viewModel::toggleHistoryMark,
             onErase = viewModel::eraseSelectedCell,
             onToggleNoteMode = viewModel::toggleNoteMode,
             onFillCandidates = viewModel::fillCandidates,
@@ -360,10 +367,9 @@ fun GameRoute(
                 ) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                         GameMenuItems(
-                            isAdvancedMode = false,
                             hasAdvancedDraft = false,
                             gameActionsEnabled = true,
-                            onToggleAdvancedMode = usageGuide::next,
+                            onOpenHistory = {},
                             onFillCandidates = {},
                             onDeleteDraft = {},
                             onExportOriginal = {},
@@ -445,6 +451,8 @@ fun GameScreen(
     onDeselectAll: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    onRestoreHistory: (Int) -> Unit,
+    onToggleHistoryMark: (Int, HistoryMark) -> Unit,
     onErase: () -> Unit,
     onToggleNoteMode: () -> Unit,
     onFillCandidates: () -> Unit,
@@ -498,6 +506,8 @@ fun GameScreen(
                 onDeselectAll = onDeselectAll,
                 onUndo = onUndo,
                 onRedo = onRedo,
+                onRestoreHistory = onRestoreHistory,
+                onToggleHistoryMark = onToggleHistoryMark,
                 onErase = onErase,
                 onToggleNoteMode = onToggleNoteMode,
                 onFillCandidates = onFillCandidates,
@@ -604,6 +614,8 @@ private fun GameScaffold(
     onDeselectAll: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    onRestoreHistory: (Int) -> Unit,
+    onToggleHistoryMark: (Int, HistoryMark) -> Unit,
     onErase: () -> Unit,
     onToggleNoteMode: () -> Unit,
     onFillCandidates: () -> Unit,
@@ -623,8 +635,16 @@ private fun GameScaffold(
     snackbarHostState: SnackbarHostState,
     modifier: Modifier,
 ) {
+    var selectedHistoryId by rememberSaveable(uiState.gameId) { mutableStateOf<Int?>(null) }
+    val selectedId = selectedHistoryId?.takeIf { it in 0..uiState.history.nodes.size }
+    val exitHistory = { selectedHistoryId = null }
+    BackHandler(enabled = selectedId != null, onBack = exitHistory)
+    val preview = remember(uiState.history, uiState.sudoku, selectedId) {
+        selectedId?.let { uiState.history.boardAt(uiState.sudoku, it) }
+    }
+    val focus = selectedId?.let { uiState.history.node(it)?.edits?.firstOrNull()?.cell }
     val onButtonLongClick = onAlternateNoteModeAction.takeIf {
-        uiState.longPressSwapsNoteMode && !uiState.isComplete
+        uiState.longPressSwapsNoteMode && !uiState.isComplete && selectedId == null
     }
     Scaffold(
         modifier = modifier,
@@ -639,11 +659,13 @@ private fun GameScaffold(
                 ) {
                     GameTopBar(
                         difficulty = uiState.difficulty.label(),
-                        elapsedTime = formatElapsedTime(uiState.timeSpentSeconds),
+                        elapsedTime = if (uiState.showTimer) formatElapsedTime(uiState.timeSpentSeconds) else null,
                         isAdvancedMode = uiState.isAdvancedMode,
+                        inHistory = selectedId != null,
                         hasAdvancedDraft = uiState.hasAdvancedDraft,
                         gameActionsEnabled = !uiState.isComplete,
-                        onBack = onBack,
+                        onBack = if (selectedId != null) exitHistory else onBack,
+                        onOpenHistory = { selectedHistoryId = uiState.history.current },
                         onAdvancedModeChange = onAdvancedModeChange,
                         onFillCandidates = onFillCandidates,
                         onDeleteDraft = onDeleteDraft,
@@ -663,14 +685,25 @@ private fun GameScaffold(
             }
         },
         bottomBar = {
-            GameBottomBar(
+            if (selectedId != null) {
+                HistoryBottomBar(
+                    position = uiState.history.position,
+                    selectedId = selectedId,
+                    onToggleMark = { onToggleHistoryMark(selectedId, it) },
+                    onRestore = {
+                        onRestoreHistory(selectedId)
+                        exitHistory()
+                    },
+                    onExit = exitHistory,
+                )
+            } else GameBottomBar(
                 tools = uiState.toolbar.visibleTools,
                 isNoteMode = uiState.isNoteMode,
                 showBivalueHighlights = uiState.advancedNotes.highlightBivalueCandidates,
                 isAdvancedColorToolActive = uiState.isAdvancedColorToolActive,
                 selectedAdvancedColorIndex = uiState.selectedAdvancedColorIndex,
-                canUndo = uiState.canUndo && !uiState.isComplete,
-                canRedo = uiState.canRedo && !uiState.isComplete,
+                canUndo = uiState.canUndo,
+                canRedo = uiState.canRedo,
                 enabled = !uiState.isComplete,
                 onUndo = onUndo,
                 onRedo = onRedo,
@@ -713,7 +746,16 @@ private fun GameScaffold(
             }
 
             AdaptiveGameContent(
-                uiState = uiState,
+                uiState = if (preview == null) uiState else uiState.copy(
+                    sudoku = preview,
+                    selectedCell = focus?.let { CellPosition(it / Sudoku.GRID_SIZE, it % Sudoku.GRID_SIZE) },
+                    selectedNumber = null,
+                    isAdvancedMode = false,
+                    advancedNotes = AdvancedNotes(),
+                ),
+                historyPanel = selectedId?.let { id ->
+                    { GameHistoryPanel(uiState.history, id, uiState.coordinateNotation) { selectedHistoryId = it } }
+                },
                 boardConfig = boardConfig,
                 isHintVisible = isHintVisible,
                 isHintLayoutElevated = isHintLayoutElevated,
@@ -739,23 +781,18 @@ private fun GameScaffold(
 
 @Composable
 private fun GameMenuItems(
-    isAdvancedMode: Boolean,
     hasAdvancedDraft: Boolean,
     gameActionsEnabled: Boolean,
-    onToggleAdvancedMode: () -> Unit,
+    onOpenHistory: () -> Unit,
     onFillCandidates: () -> Unit,
     onDeleteDraft: () -> Unit,
     onExportOriginal: () -> Unit,
     onExportCurrent: () -> Unit,
     onRestart: () -> Unit,
 ) {
-    val modeLabel = stringResource(
-        if (isAdvancedMode) R.string.game_simple_mode else R.string.game_advanced_mode,
-    )
     DropdownMenuItem(
-        text = { Text(modeLabel) },
-        onClick = onToggleAdvancedMode,
-        modifier = Modifier.guideTarget(GuideTarget.ADVANCED_MODE, modeLabel, onToggleAdvancedMode),
+        text = { Text(stringResource(R.string.game_history)) },
+        onClick = onOpenHistory,
     )
     DropdownMenuItem(
         text = { Text(stringResource(R.string.game_auto_candidates)) },
@@ -787,11 +824,13 @@ private fun GameMenuItems(
 @Composable
 private fun GameTopBar(
     difficulty: String,
-    elapsedTime: String,
+    elapsedTime: String?,
     isAdvancedMode: Boolean,
+    inHistory: Boolean,
     hasAdvancedDraft: Boolean,
     gameActionsEnabled: Boolean,
     onBack: () -> Unit,
+    onOpenHistory: () -> Unit,
     onAdvancedModeChange: (Boolean) -> Unit,
     onFillCandidates: () -> Unit,
     onDeleteDraft: () -> Unit,
@@ -803,6 +842,10 @@ private fun GameTopBar(
     var showRestartConfirmation by rememberSaveable { mutableStateOf(false) }
     val usageGuide = LocalUsageGuide.current
     val moreLabel = stringResource(R.string.game_more_options)
+    val modeLabel = stringResource(if (isAdvancedMode) R.string.game_simple_mode else R.string.game_advanced_mode)
+    val toggleMode: () -> Unit = {
+        if (usageGuide?.isGameGuide == true) usageGuide.next() else onAdvancedModeChange(!isAdvancedMode)
+    }
     val openMenu: () -> Unit = {
         if (usageGuide?.isGameGuide == true) {
             usageGuide.onMoreExpanded(usageGuide.step != GuideStep.MENU)
@@ -811,7 +854,7 @@ private fun GameTopBar(
 
     Column {
         TopAppBar(
-            title = { Text(stringResource(R.string.game_title)) },
+            title = { Text(stringResource(if (inHistory) R.string.game_history else R.string.game_title)) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(
@@ -821,6 +864,14 @@ private fun GameTopBar(
                 }
             },
             actions = {
+                if (inHistory) return@TopAppBar
+                IconToggleButton(
+                    checked = isAdvancedMode,
+                    onCheckedChange = { toggleMode() },
+                    modifier = Modifier.guideTarget(GuideTarget.ADVANCED_MODE, modeLabel, toggleMode),
+                ) {
+                    Icon(painterResource(R.drawable.ic_material_symbol_bolt_boost), modeLabel)
+                }
                 Box {
                     IconButton(
                         onClick = openMenu,
@@ -836,13 +887,9 @@ private fun GameTopBar(
                         onDismissRequest = { menuExpanded = false },
                     ) {
                         GameMenuItems(
-                            isAdvancedMode = isAdvancedMode,
                             hasAdvancedDraft = hasAdvancedDraft,
                             gameActionsEnabled = gameActionsEnabled,
-                            onToggleAdvancedMode = {
-                                onAdvancedModeChange(!isAdvancedMode)
-                                menuExpanded = false
-                            },
+                            onOpenHistory = { menuExpanded = false; onOpenHistory() },
                             onFillCandidates = { onFillCandidates(); menuExpanded = false },
                             onDeleteDraft = { onDeleteDraft(); menuExpanded = false },
                             onExportOriginal = { onExportOriginal(); menuExpanded = false },
@@ -868,11 +915,13 @@ private fun GameTopBar(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                text = elapsedTime,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (elapsedTime != null) {
+                Text(
+                    text = elapsedTime,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 
@@ -946,10 +995,10 @@ private fun GameBottomBar(
                     tool = tool,
                     onButtonLongClick = onButtonLongClick,
                     contentDescription = stringResource(tool.actionDescriptionResource()),
-                    enabled = enabled && when (tool) {
+                    enabled = when (tool) {
                         ToolbarTool.UNDO -> canUndo
                         ToolbarTool.REDO -> canRedo
-                        else -> true
+                        else -> enabled
                     },
                     checked = when (tool) {
                         ToolbarTool.NOTES -> isNoteMode
@@ -1131,6 +1180,7 @@ private fun ExpressiveToolbarButton(
 @Composable
 private fun AdaptiveGameContent(
     uiState: GameUiState,
+    historyPanel: (@Composable () -> Unit)?,
     boardConfig: BoardConfig,
     isHintVisible: Boolean,
     isHintLayoutElevated: Boolean,
@@ -1182,6 +1232,7 @@ private fun AdaptiveGameContent(
                     CompositionLocalProvider(LocalDensity provides boardDensity) {
                         GameBoard(
                             uiState = uiState,
+                            readOnly = historyPanel != null,
                             boardConfig = boardConfig,
                             isHintVisible = isHintVisible,
                             onBoardBoundsChanged = onBoardBoundsChanged,
@@ -1193,6 +1244,7 @@ private fun AdaptiveGameContent(
                 }
                 GameControlArea(
                     uiState = uiState,
+                    historyPanel = historyPanel,
                     isNumberPadVisible = !isHintLayoutElevated,
                     onNumberPadBoundsChanged = onNumberPadBoundsChanged,
                     onNumberSelected = onNumberSelected,
@@ -1214,6 +1266,7 @@ private fun AdaptiveGameContent(
             Column(modifier = Modifier.fillMaxSize()) {
                 GameBoard(
                     uiState = uiState,
+                    readOnly = historyPanel != null,
                     boardConfig = boardConfig,
                     isHintVisible = isHintVisible,
                     onBoardBoundsChanged = onBoardBoundsChanged,
@@ -1235,6 +1288,7 @@ private fun AdaptiveGameContent(
                 )
                 GameControlArea(
                     uiState = uiState,
+                    historyPanel = historyPanel,
                     isNumberPadVisible = !isHintLayoutElevated,
                     onNumberPadBoundsChanged = onNumberPadBoundsChanged,
                     onNumberSelected = onNumberSelected,
@@ -1259,6 +1313,7 @@ private fun AdaptiveGameContent(
 @Composable
 private fun GameBoard(
     uiState: GameUiState,
+    readOnly: Boolean,
     boardConfig: BoardConfig,
     isHintVisible: Boolean,
     onBoardBoundsChanged: (Rect) -> Unit,
@@ -1316,7 +1371,8 @@ private fun GameBoard(
 
     SudokuBoard(
         sudoku = displayedSudoku,
-        onCellClick = onCellSelected,
+        readOnly = readOnly,
+        onCellClick = onCellSelected.takeUnless { readOnly },
         onCellLongClick = onButtonLongClick?.takeUnless { isHintVisible }?.let { perform ->
             { row, col -> perform { onCellSelected(row, col) } }
         },
@@ -1351,6 +1407,7 @@ private fun SolverState.toDisplaySudoku(reference: Sudoku): Sudoku = Sudoku(
 @Composable
 private fun GameControlArea(
     uiState: GameUiState,
+    historyPanel: (@Composable () -> Unit)?,
     isNumberPadVisible: Boolean,
     onNumberPadBoundsChanged: (Rect) -> Unit,
     onNumberSelected: (Int) -> Unit,
@@ -1369,9 +1426,11 @@ private fun GameControlArea(
         modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (uiState.isComplete) {
+        if (historyPanel != null) {
+            historyPanel()
+        } else if (uiState.isComplete) {
             CompletedGame(
-                elapsedTime = formatElapsedTime(uiState.timeSpentSeconds),
+                elapsedTime = if (uiState.showTimer) formatElapsedTime(uiState.timeSpentSeconds) else null,
             )
         } else {
             AnimatedVisibility(
@@ -1429,7 +1488,7 @@ private fun GameControlArea(
 }
 
 @Composable
-private fun CompletedGame(elapsedTime: String) {
+private fun CompletedGame(elapsedTime: String?) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
@@ -1458,12 +1517,14 @@ private fun CompletedGame(elapsedTime: String) {
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.game_completion_time, elapsedTime),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
+                if (elapsedTime != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(R.string.game_completion_time, elapsedTime),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
             }
         }
 

@@ -13,6 +13,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -31,6 +34,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.galaxyrio.sudokusolver.R
 import com.galaxyrio.sudokusolver.data.AppContainer
+import com.galaxyrio.sudokusolver.data.settings.CoordinateNotation
 import com.galaxyrio.sudokusolver.domain.model.Difficulty
 import com.galaxyrio.sudokusolver.domain.model.SavedGame
 import com.galaxyrio.sudokusolver.domain.model.Sudoku
@@ -116,6 +120,92 @@ class BackNavigationTest {
         }
         assertDestination<HomeDestination>()
         assertHomeAfterTransition()
+    }
+
+    @Test
+    fun historyPreviewsExpandsBookmarksAndRestoresWithoutEditingTheLiveBoard() {
+        val settings = container.settingsRepository
+        val original = settings.settings.value
+        try {
+            settings.setShowTimer(true)
+            openSavedGame(useContainerTransform = false)
+            fun button(resource: Int) = compose.onNode(
+                hasContentDescription(context.getString(resource)) and
+                    SemanticsMatcher("visible bounds") { !it.boundsInRoot.isEmpty },
+            )
+            val timer = compose.onNodeWithText("00:", substring = true)
+            timer.assertIsDisplayed()
+            val bolt = button(R.string.game_advanced_mode).assertIsDisplayed()
+            assertTrue(bolt.fetchSemanticsNode().boundsInRoot.right <=
+                button(R.string.game_more_options).fetchSemanticsNode().boundsInRoot.left)
+            bolt.performClick()
+            button(R.string.game_simple_mode).performClick()
+
+            val game = compose.runOnIdle {
+                container.settingsRepository.setCoordinateNotation(CoordinateNotation.EXCEL)
+                container.settingsRepository.setShowTimer(false)
+                ViewModelProvider(controller.currentBackStackEntry!!)[GameViewModel::class.java].also { game ->
+                    game.toggleNoteMode()
+                    game.onCellSelected(0, 0)
+                    listOf(1, 2, 3).forEach(game::onNumberSelected)
+                    game.toggleNoteMode()
+                    game.onCellSelected(0, 1)
+                    game.onNumberSelected(4)
+                    game.onNumberSelected(5)
+                }
+            }
+            fun openHistory() {
+                button(R.string.game_more_options).performClick()
+                compose.onNodeWithText(context.getString(R.string.game_history)).performClick()
+            }
+            timer.assertDoesNotExist()
+            openHistory()
+            val group = compose.onNodeWithContentDescription(context.getString(R.string.history_group, 3))
+            val secondStep = compose.onNodeWithContentDescription(context.getString(R.string.history_step, 2))
+            group.performClick()
+            secondStep.performClick()
+            group.assertDoesNotExist()
+            button(R.string.history_start).performClick()
+            secondStep.assertDoesNotExist()
+            group.assertIsDisplayed().performClick()
+            secondStep.performClick()
+            val description = context.resources.getQuantityString(R.plurals.history_add_candidate, 1, "A1", "2")
+            compose.onNodeWithText(description).assertIsDisplayed()
+            val previewCell = context.getString(R.string.game_cell_empty, 1, 2) + ", " +
+                context.getString(R.string.tutorial_board_read_only)
+            compose.onNodeWithContentDescription(previewCell).assert(!hasClickAction())
+            compose.runOnIdle { assertEquals(4, game.uiState.value.history.current) }
+            button(R.string.history_bookmark).performClick()
+            button(R.string.history_unbookmark).assertIsDisplayed()
+            val branchPoint = button(R.string.history_branch_point)
+            val error = button(R.string.history_mark_error)
+            assertTrue(button(R.string.history_unbookmark).fetchSemanticsNode().boundsInRoot.right <=
+                branchPoint.fetchSemanticsNode().boundsInRoot.left)
+            assertTrue(branchPoint.fetchSemanticsNode().boundsInRoot.right <= error.fetchSemanticsNode().boundsInRoot.left)
+            branchPoint.performClick()
+            error.performClick()
+            compose.runOnIdle {
+                assertEquals(setOf(2), game.uiState.value.history.position.bookmarks)
+                assertEquals(setOf(2), game.uiState.value.history.position.branchPoints)
+                assertEquals(setOf(2), game.uiState.value.history.position.errors)
+                assertEquals(4, game.uiState.value.history.current)
+            }
+            button(R.string.history_unmark_error).performClick()
+            button(R.string.history_unmark_branch_point).performClick()
+            button(R.string.history_restore).performClick()
+            compose.runOnIdle {
+                assertEquals(2, game.uiState.value.history.current)
+                assertEquals(setOf(1, 2), game.uiState.value.sudoku.getCell(0, 0).candidates)
+            }
+            button(R.string.game_redo).performClick()
+            openHistory()
+            button(R.string.history_start).performClick()
+            button(R.string.history_exit).performClick()
+            compose.runOnIdle { assertEquals(3, game.uiState.value.history.current) }
+        } finally {
+            settings.setShowTimer(original.showTimer)
+            settings.setCoordinateNotation(original.coordinateNotation)
+        }
     }
 
     @Test
