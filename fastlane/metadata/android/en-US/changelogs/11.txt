@@ -1,0 +1,3 @@
+• Added move history with support for marking branch points when exploring alternatives
+• Improved input handling
+• Added an option to hide the timer

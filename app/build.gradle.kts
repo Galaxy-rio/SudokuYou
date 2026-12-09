@@ -20,8 +20,8 @@ android {
         applicationId = "com.galaxyrio.sudokusolver"
         minSdk = 30
         targetSdk = 37
-        versionCode = 10
-        versionName = "3.0.2"
+        versionCode = 11
+        versionName = "3.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

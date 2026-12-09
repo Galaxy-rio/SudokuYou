@@ -2,6 +2,20 @@
 
 All notable changes to Sudoku You are documented in this file.
 
+## [3.1.0] - 2026-12-09
+
+### English
+
+- Added move history with support for marking branch points when exploring alternatives.
+- Improved input handling.
+- Added an option to hide the timer.
+
+### 简体中文
+
+- 新增操作历史，支持记录分支尝试节点。
+- 改进输入逻辑。
+- 新增隐藏计时的选项。
+
 ## [3.0.2] - 2026-10-17
 
 ### English
