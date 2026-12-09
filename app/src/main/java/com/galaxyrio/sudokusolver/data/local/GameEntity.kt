@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.galaxyrio.sudokusolver.domain.model.AdvancedNotes
 import com.galaxyrio.sudokusolver.domain.model.Difficulty
+import com.galaxyrio.sudokusolver.domain.model.HistoryPosition
 import com.galaxyrio.sudokusolver.domain.model.Sudoku
 import com.galaxyrio.sudokusolver.domain.model.SudokuSolution
 
@@ -20,5 +21,8 @@ data class GameEntity(
     val lastPlayed: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "0")
     val statisticsGeneration: Long = 0,
+    val historyPosition: HistoryPosition? = null,
+    @ColumnInfo(defaultValue = "0")
+    val completionRecorded: Boolean = false,
 )
 

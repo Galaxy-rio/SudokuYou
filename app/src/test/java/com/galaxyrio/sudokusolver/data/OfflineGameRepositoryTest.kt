@@ -1,6 +1,7 @@
 package com.galaxyrio.sudokusolver.data
 
 import com.galaxyrio.sudokusolver.data.local.GameDao
+import com.galaxyrio.sudokusolver.data.local.HistoryNodeEntity
 import com.galaxyrio.sudokusolver.data.local.GameEntity
 import com.galaxyrio.sudokusolver.data.local.GameStatisticsEntity
 import com.galaxyrio.sudokusolver.data.local.StatisticsMetadataEntity
@@ -88,6 +89,12 @@ class OfflineGameRepositoryTest {
 
     private class FakeGameDao(initialGame: GameEntity? = null) : GameDao {
         private val games = MutableStateFlow(listOfNotNull(initialGame))
+        private val nodes = mutableListOf<HistoryNodeEntity>()
+
+        override suspend fun historyNodes(id: Long) = nodes.filter { it.gameId == id }
+        override suspend fun lastNode(id: Long) = historyNodes(id).lastOrNull()
+        override suspend fun insertNodes(nodes: List<HistoryNodeEntity>) { this.nodes.addAll(nodes) }
+        override suspend fun clearNodes(id: Long) { nodes.removeAll { it.gameId == id } }
         private val statistics = MutableStateFlow(emptyList<GameStatisticsEntity>())
         private var statisticsGeneration = 0L
         private var nextId = (initialGame?.id ?: 0L) + 1L

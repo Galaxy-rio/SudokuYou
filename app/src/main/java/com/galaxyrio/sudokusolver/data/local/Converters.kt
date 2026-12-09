@@ -4,6 +4,8 @@ import androidx.room.TypeConverter
 import com.galaxyrio.sudokusolver.domain.model.Cell
 import com.galaxyrio.sudokusolver.domain.model.AdvancedNotes
 import com.galaxyrio.sudokusolver.domain.model.Difficulty
+import com.galaxyrio.sudokusolver.domain.model.HistoryNode
+import com.galaxyrio.sudokusolver.domain.model.HistoryPosition
 import com.galaxyrio.sudokusolver.domain.model.Sudoku
 import com.galaxyrio.sudokusolver.domain.model.SudokuSolution
 import kotlinx.serialization.decodeFromString
@@ -81,6 +83,18 @@ class Converters {
     @TypeConverter
     fun fromAdvancedNotes(notes: AdvancedNotes?): String? =
         notes?.let { json.encodeToString(it) }
+
+    @TypeConverter
+    fun fromHistoryNode(node: HistoryNode): String = json.encodeToString(node)
+
+    @TypeConverter
+    fun toHistoryNode(data: String): HistoryNode = json.decodeFromString(data)
+
+    @TypeConverter
+    fun fromHistoryPosition(position: HistoryPosition?): String? = position?.let { json.encodeToString(it) }
+
+    @TypeConverter
+    fun toHistoryPosition(data: String?): HistoryPosition? = data?.let { json.decodeFromString(it) }
 
     @TypeConverter
     fun toAdvancedNotes(data: String?): AdvancedNotes? = data?.let {

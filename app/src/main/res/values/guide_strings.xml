@@ -7,7 +7,7 @@
     <string name="guide_difficulty_title">Choose a difficulty</string>
     <string name="guide_difficulty">Choose a difficulty here to start your game.</string>
     <string name="guide_numbers_title">Keyboard input</string>
-    <string name="guide_numbers">Select a cell, then tap a digit to fill it in. You can also select a digit first and tap cells to enter it repeatedly.</string>
+    <string name="guide_numbers">Tap a cell and a digit in either order. To place the same digit in several cells, turn off automatic digit deselection in Game settings.</string>
     <string name="guide_advanced_notes">AN turns advanced notes on or off. When enabled, the digit buttons can highlight several digits and their candidates at once. Turn AN off to return to regular digit input.</string>
     <string name="guide_finish_title">Ready to play</string>
     <string name="guide_finish_message">You can watch this guide again in Settings → Assistance.</string>

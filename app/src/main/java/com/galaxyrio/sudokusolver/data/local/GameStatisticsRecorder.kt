@@ -2,6 +2,13 @@ package com.galaxyrio.sudokusolver.data.local
 
 import com.galaxyrio.sudokusolver.domain.game.SudokuValidator
 
+internal fun GameEntity.restarts(previous: GameEntity) =
+    timeSpent < previous.timeSpent || historyGeneration > previous.historyGeneration
+
+internal val GameEntity.historyGeneration get() = historyPosition?.generation ?: 0L
+
+internal fun GameEntity.hasCompletedPuzzle() = completionRecorded || SudokuValidator.isSolved(sudoku)
+
 internal fun GameStatisticsEntity.recordGameSave(
     previous: GameEntity?,
     current: GameEntity,
@@ -10,7 +17,7 @@ internal fun GameStatisticsEntity.recordGameSave(
     val previousWasRecordedInCurrentGeneration =
         previous?.statisticsGeneration == currentGeneration
     val isRestart = previousWasRecordedInCurrentGeneration &&
-        current.timeSpent < requireNotNull(previous).timeSpent
+        current.restarts(requireNotNull(previous))
     val startsNewStatisticsSession = previous == null ||
         !previousWasRecordedInCurrentGeneration ||
         isRestart
@@ -22,7 +29,7 @@ internal fun GameStatisticsEntity.recordGameSave(
     }
 
     val isComplete = SudokuValidator.isSolved(current.sudoku)
-    val wasComplete = previous?.let { SudokuValidator.isSolved(it.sudoku) } == true
+    val wasComplete = !isRestart && previous?.hasCompletedPuzzle() == true
     val completedNow = isComplete && !wasComplete
     val completionTime = current.timeSpent.takeIf { completedNow }
 

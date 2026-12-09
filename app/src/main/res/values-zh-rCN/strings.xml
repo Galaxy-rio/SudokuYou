@@ -142,7 +142,7 @@
     <string name="game_settings_show_errors_immediately_summary">输入或候选数出错时立即提示</string>
     <string name="game_settings_interaction_section">交互</string>
     <string name="game_settings_long_press_swaps_note_mode">长按交换笔记状态</string>
-    <string name="game_settings_long_press_swaps_note_mode_summary">长按格子或按钮时，仅本次操作使用相反的笔记状态</string>
+    <string name="game_settings_long_press_swaps_note_mode_summary">仅对本次输入生效</string>
     <string name="toolbar_settings_title">工具栏</string>
     <plurals name="toolbar_tool_count_summary">
         <item quantity="other">%d 个工具</item>
@@ -462,7 +462,7 @@
     <string name="game_settings_show_timer">显示计时</string>
     <string name="game_settings_show_timer_summary">在游戏界面显示已用时间</string>
     <string name="game_settings_auto_deselect_digit">填数后自动取消选择数字</string>
-    <string name="game_settings_auto_deselect_digit_summary">填入数字后取消选中的数字，输入候选数时保留选择。</string>
+    <string name="game_settings_auto_deselect_digit_summary">填入数字后取消选中</string>
     <string name="game_history">操作历史</string>
     <string name="history_start">记录起点</string>
     <string name="history_current">当前位置</string>

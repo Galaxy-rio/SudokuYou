@@ -11,11 +11,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         GameEntity::class,
+        HistoryNodeEntity::class,
         PuzzleInventoryEntity::class,
         GameStatisticsEntity::class,
         StatisticsMetadataEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -40,6 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_3_4,
                         MIGRATION_4_5,
                         MIGRATION_5_6,
+                        MIGRATION_6_7,
                     )
                     .build()
                     .also { instance = it }
@@ -107,6 +109,24 @@ abstract class AppDatabase : RoomDatabase() {
         private val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE games ADD COLUMN advancedNotes TEXT")
+            }
+        }
+
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN historyPosition TEXT")
+                db.execSQL("ALTER TABLE games ADD COLUMN completionRecorded INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE game_history (
+                        gameId INTEGER NOT NULL,
+                        nodeId INTEGER NOT NULL,
+                        node TEXT NOT NULL,
+                        PRIMARY KEY (gameId, nodeId),
+                        FOREIGN KEY (gameId) REFERENCES games(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
             }
         }
 

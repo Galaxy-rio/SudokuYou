@@ -40,6 +40,22 @@ class GameStatisticsRecorderTest {
     }
 
     @Test
+    fun redoingACompletedBoardDoesNotCountAnotherWin() {
+        val previous = game(timeSpent = 75, generation = 1).copy(completionRecorded = true)
+        val statistics = GameStatisticsEntity(
+            difficulty = Difficulty.EASY,
+            gamesCompleted = 1,
+            totalCompletionTimeSeconds = 70,
+            bestCompletionTimeSeconds = 70,
+        )
+        val replayed = statistics.recordGameSave(
+            previous, previous.copy(sudoku = Sudoku.fromGridString(SOLUTION)), currentGeneration = 1,
+        )
+        assertEquals(1L, replayed.gamesCompleted)
+        assertEquals(70L, replayed.totalCompletionTimeSeconds)
+    }
+
+    @Test
     fun resetGenerationCountsContinuedGameOnce() {
         val beforeReset = game(timeSpent = 100, generation = 0)
         val firstSave = GameStatisticsEntity(Difficulty.EASY).recordGameSave(

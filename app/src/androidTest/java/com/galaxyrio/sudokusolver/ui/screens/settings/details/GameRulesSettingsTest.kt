@@ -16,16 +16,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -85,12 +86,16 @@ class GameRulesSettingsTest {
 
     @Test
     fun conflictHighlightingIsTheThirdRuleAndBothSwitchAndRowSaveTheChoice() {
+        assertTrue(repository.settings.value.showTimer)
+        assertTrue(repository.settings.value.autoDeselectDigit)
         compose.setContent {
             SudokuYouTheme(dynamicColor = false) {
                 val model: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(repository))
                 val state by model.uiState.collectAsStateWithLifecycle()
                 GameSettingsScreen(
                     uiState = state,
+                    onShowTimerChange = model::setShowTimer,
+                    onAutoDeselectDigitChange = model::setAutoDeselectDigit,
                     onShowHintDetailsChange = model::setShowHintDetails,
                     onShowErrorDetailsChange = model::setShowErrorDetails,
                     onHighlightConflictingNumbersChange = model::setHighlightConflictingNumbers,
@@ -110,7 +115,7 @@ class GameRulesSettingsTest {
             compose.onNodeWithText(context.getString(resource)).fetchSemanticsNode().boundsInRoot
         }
         rules.zipWithNext().forEach { (before, after) -> assertTrue(before.bottom <= after.top) }
-        val switches = compose.onAllNodes(isToggleable()).assertCountEquals(4)
+        val switches = compose.onAllNodes(isToggleable())
         switches[2].assertIsOn()
         screenshot("settings")
         switches[2].performClick().assertIsOff()
@@ -122,6 +127,17 @@ class GameRulesSettingsTest {
             .performClick()
         switches[2].assertIsOn()
         compose.runOnIdle { assertTrue(repository.settings.value.highlightConflictingNumbers) }
+
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToKey("show_timer")
+        compose.onNodeWithText(context.getString(R.string.game_settings_show_timer)).performClick()
+        list.performScrollToKey("auto_deselect_digit")
+        compose.onNodeWithText(context.getString(R.string.game_settings_auto_deselect_digit)).performClick()
+        compose.runOnIdle {
+            val restored = PreferencesSettingsRepository(isolatedContext).settings.value
+            assertFalse(restored.showTimer)
+            assertFalse(restored.autoDeselectDigit)
+        }
     }
 
     @Test

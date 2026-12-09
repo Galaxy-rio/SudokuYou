@@ -144,7 +144,7 @@
     <string name="game_settings_show_errors_immediately_summary">Show a hint as soon as an entry or candidate is wrong</string>
     <string name="game_settings_interaction_section">Interaction</string>
     <string name="game_settings_long_press_swaps_note_mode">Swap note mode on long press</string>
-    <string name="game_settings_long_press_swaps_note_mode_summary">Long-press a cell or button to use the opposite note mode for that action only</string>
+    <string name="game_settings_long_press_swaps_note_mode_summary">Use the other mode for one entry</string>
     <string name="toolbar_settings_title">Toolbar</string>
     <plurals name="toolbar_tool_count_summary">
         <item quantity="one">%d tool</item>
@@ -467,7 +467,7 @@
     <string name="game_settings_show_timer">Show timer</string>
     <string name="game_settings_show_timer_summary">Show elapsed time on the game screen</string>
     <string name="game_settings_auto_deselect_digit">Automatic deselect digit after input</string>
-    <string name="game_settings_auto_deselect_digit_summary">Release the selected digit after placing a value. Keep it selected when entering candidates.</string>
+    <string name="game_settings_auto_deselect_digit_summary">Deselect after placing a digit</string>
     <string name="game_history">Move history</string>
     <string name="history_start">Starting board</string>
     <string name="history_current">Current position</string>

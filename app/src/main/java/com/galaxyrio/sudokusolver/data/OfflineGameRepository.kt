@@ -9,6 +9,8 @@ import com.galaxyrio.sudokusolver.domain.game.PuzzleDifficultyEvaluator
 import com.galaxyrio.sudokusolver.domain.game.SudokuGenerator
 import com.galaxyrio.sudokusolver.domain.model.AdvancedNotes
 import com.galaxyrio.sudokusolver.domain.model.Difficulty
+import com.galaxyrio.sudokusolver.domain.model.GameHistory
+import com.galaxyrio.sudokusolver.domain.model.HistoryPosition
 import com.galaxyrio.sudokusolver.domain.model.GameStatistics
 import com.galaxyrio.sudokusolver.domain.model.SavedGame
 import com.galaxyrio.sudokusolver.domain.model.Sudoku
@@ -17,6 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class OfflineGameRepository(
     private val gameDao: GameDao,
@@ -27,6 +31,7 @@ class OfflineGameRepository(
     private val solutionResolver = PuzzleSolutionResolver()
     private val importedSolutionResolver = ImportedPuzzleSolutionResolver()
     private val difficultyEvaluator = PuzzleDifficultyEvaluator()
+    private val gameAccess = Mutex()
 
     override val savedGames: Flow<List<SavedGame>> =
         gameDao.observeAllGames().map { games -> games.map(GameEntity::asExternalModel) }
@@ -36,16 +41,16 @@ class OfflineGameRepository(
             statistics.map(GameStatisticsEntity::asExternalModel)
         }
 
-    override suspend fun getGame(id: Long): SavedGame? {
-        val storedGame = gameDao.getGame(id) ?: return null
-        if (storedGame.solution != null) return storedGame.asExternalModel()
-
+    override suspend fun getGame(id: Long): SavedGame? = gameAccess.withLock {
+        val (stored, nodes) = gameDao.getGameWithHistory(id) ?: return null
+        val history = GameHistory(nodes, stored.historyPosition ?: HistoryPosition())
+        val game = stored.asExternalModel().copy(history = history)
+        if (game.solution != null) return game
         val solution = withContext(computationDispatcher) {
-            solutionResolver.resolve(storedGame.sudoku)
-        } ?: return storedGame.asExternalModel()
-        val upgradedGame = storedGame.copy(solution = solution)
-        gameDao.upsertGame(upgradedGame)
-        return upgradedGame.asExternalModel()
+            solutionResolver.resolve(game.sudoku)
+        } ?: return game
+        gameDao.upsertGame(stored.copy(solution = solution))
+        game.copy(solution = solution)
     }
 
     override suspend fun createGame(difficulty: Difficulty): SavedGame {
@@ -82,15 +87,16 @@ class OfflineGameRepository(
         return game.copy(id = saveGame(game))
     }
 
-    override suspend fun saveGame(game: SavedGame): Long =
-        gameDao.upsertGameWithStatistics(game.asEntity())
+    override suspend fun saveGame(game: SavedGame): Long = gameAccess.withLock {
+        gameDao.upsertGameWithStatistics(game.asEntity(), game.history.nodes)
+    }
 
     override suspend fun deleteGame(id: Long) {
-        gameDao.deleteGame(id)
+        gameAccess.withLock { gameDao.deleteGame(id) }
     }
 
     override suspend fun deleteGames(ids: Set<Long>) {
-        if (ids.isNotEmpty()) gameDao.deleteGames(ids)
+        if (ids.isNotEmpty()) gameAccess.withLock { gameDao.deleteGames(ids) }
     }
 
     override suspend fun clearStatistics() {
@@ -125,4 +131,5 @@ private fun SavedGame.asEntity(): GameEntity = GameEntity(
     advancedNotes = advancedNotes,
     timeSpent = timeSpentSeconds,
     lastPlayed = lastPlayedEpochMillis,
+    historyPosition = history.position,
 )

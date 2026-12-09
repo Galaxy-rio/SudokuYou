@@ -48,6 +48,8 @@ fun GameSettingsScreen(
     onBack: () -> Unit,
     onOpenToolbar: () -> Unit,
     onLongPressSwapsNoteModeChange: (Boolean) -> Unit = {},
+    onShowTimerChange: (Boolean) -> Unit,
+    onAutoDeselectDigitChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showCoordinateNotationDialog by rememberSaveable { mutableStateOf(false) }
@@ -74,7 +76,7 @@ fun GameSettingsScreen(
                     summaryResource = R.string.game_settings_show_hint_details_summary,
                     checked = uiState.showHintDetails,
                     index = 0,
-                    count = 4,
+                    count = 5,
                     onCheckedChange = onShowHintDetailsChange,
                 )
             }
@@ -85,7 +87,7 @@ fun GameSettingsScreen(
                     summaryResource = R.string.game_settings_show_error_details_summary,
                     checked = uiState.showErrorDetails,
                     index = 1,
-                    count = 4,
+                    count = 5,
                     onCheckedChange = onShowErrorDetailsChange,
                 )
             }
@@ -96,7 +98,7 @@ fun GameSettingsScreen(
                     summaryResource = R.string.game_settings_highlight_conflicting_numbers_summary,
                     checked = uiState.highlightConflictingNumbers,
                     index = 2,
-                    count = 4,
+                    count = 5,
                     onCheckedChange = onHighlightConflictingNumbersChange,
                 )
             }
@@ -107,8 +109,19 @@ fun GameSettingsScreen(
                     summaryResource = R.string.game_settings_show_errors_immediately_summary,
                     checked = uiState.showErrorsImmediately,
                     index = 3,
-                    count = 4,
+                    count = 5,
                     onCheckedChange = onShowErrorsImmediatelyChange,
+                )
+            }
+
+            item(key = "show_timer") {
+                GameSettingsSwitchItem(
+                    titleResource = R.string.game_settings_show_timer,
+                    summaryResource = R.string.game_settings_show_timer_summary,
+                    checked = uiState.showTimer,
+                    index = 4,
+                    count = 5,
+                    onCheckedChange = onShowTimerChange,
                 )
             }
 
@@ -143,7 +156,7 @@ fun GameSettingsScreen(
             item(key = "toolbar") {
                 SegmentedListItem(
                     onClick = onOpenToolbar,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                     colors = gameSettingsItemColors(),
                     content = { Text(stringResource(R.string.toolbar_settings_title)) },
                     supportingContent = {
@@ -164,8 +177,19 @@ fun GameSettingsScreen(
                     summaryResource = R.string.game_settings_long_press_swaps_note_mode_summary,
                     checked = uiState.longPressSwapsNoteMode,
                     index = 1,
-                    count = 2,
+                    count = 3,
                     onCheckedChange = onLongPressSwapsNoteModeChange,
+                )
+            }
+
+            item(key = "auto_deselect_digit") {
+                GameSettingsSwitchItem(
+                    titleResource = R.string.game_settings_auto_deselect_digit,
+                    summaryResource = R.string.game_settings_auto_deselect_digit_summary,
+                    checked = uiState.autoDeselectDigit,
+                    index = 2,
+                    count = 3,
+                    onCheckedChange = onAutoDeselectDigitChange,
                 )
             }
 
